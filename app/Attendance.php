@@ -3466,90 +3466,61 @@ class Attendance extends Model
 
     }
 
-    public function get_working_hours($emp_id, $month,$closedate){
+   public function get_working_hours($emp_id, $month, $closedate)
+    {
+    $startDate = new DateTime(Carbon::parse($month)->format('Y-m') . '-01');
+    $monthEnd = (clone $startDate)->modify('last day of this month');
+    $endDate = min(new DateTime($closedate), $monthEnd);
 
-        $selectedyear = Carbon::parse($month)->format('Y');
-        $selectedmonth = Carbon::parse($month)->format('n');
-        $startDate = new DateTime("$selectedyear-$selectedmonth-01");
-        $endDate = (clone $startDate)->modify('first day of next month');
+    $totalworkHours = 0;
+    $workingDaysCount = 0;
+    $maxWorkingDays = 25;
 
-        $closedateObj = new DateTime($closedate);
-        if ($endDate > $closedateObj) {
-            $endDate = $closedateObj;
+    while ($startDate <= $endDate && $workingDaysCount < $maxWorkingDays) {
+        $todayDate = $startDate->format('Y-m-d');
+        $startDate->add(new DateInterval('P1D'));
+
+        if (DB::table('ignore_days')->whereDate('date', $todayDate)->exists()) {
+            continue;
         }
 
-        $normal_ot_hours = (new \App\OtApproved)->get_ot_hours_monthly($emp_id, $month,$closedate);
+        $attendance = DB::table('attendances')
+            ->select(
+                DB::raw('MIN(timestamp) AS firsttimestamp'),
+                DB::raw('MAX(timestamp) AS lasttimestamp')
+            )
+            ->whereNull('deleted_at')
+            ->where('emp_id', $emp_id)
+            ->where('date', 'LIKE', $todayDate . '%')
+            ->havingRaw('MIN(timestamp) != MAX(timestamp)')
+            ->get()
+            ->first();
 
-        $double_ot_hours = (new \App\OtApproved)->get_double_ot_hours_monthly($emp_id, $month,$closedate);
-
-
-        $dateRange = [];
-        while ($startDate < $endDate) {
-            $dateRange[] = $startDate->format('Y-m-d');
-            $startDate->add(new DateInterval('P1D'));
+        if (!$attendance) {
+            continue;
         }
 
-         // if close date is within the month, include it in the range
-         if ($closedateObj->format('Y-m-d') >= $startDate->format('Y-m-d')) {
-            $dateRange[] = $closedateObj->format('Y-m-d');
-        }
+        $workingDaysCount++;
 
-            $totalworkHours = 0;
-            $totalweekworkshours = 0;
+        $minutes = Carbon::parse($attendance->firsttimestamp)
+            ->diffInMinutes(Carbon::parse($attendance->lasttimestamp));
 
-            foreach ($dateRange as $todayDate) {
+        $dayOt = OtApproved::where('emp_id', $emp_id)
+            ->whereDate('date', $todayDate)
+            ->sum(DB::raw('COALESCE(hours, 0) + COALESCE(double_hours, 0)'));
 
-
-                $ignoredate = DB::table('ignore_days')
-                ->select('ignore_days.*')
-                ->whereDate('date', $todayDate)
-                ->first();
-
-                if(!$ignoredate){
-                    $query = DB::table('attendances as at1')
-                    ->select(
-                        'at1.id',
-                        'at1.emp_id',
-                        'at1.timestamp',
-                        'at1.date',
-                        DB::raw('MIN(at1.timestamp) AS firsttimestamp'),
-                        DB::raw('CASE WHEN MIN(at1.timestamp) = MAX(at1.timestamp) THEN NULL 
-                                ELSE MAX(at1.timestamp) END AS lasttimestamp'),
-                        'shift_types.onduty_time',
-                        'shift_types.offduty_time'
-                    )
-                    ->leftJoin('employees', 'at1.emp_id', '=', 'employees.emp_id')
-                    ->leftJoin('shift_types', 'employees.emp_shift', '=', 'shift_types.id')
-                    ->whereNull('at1.deleted_at')
-                    ->where('at1.emp_id', $emp_id)
-                    ->where('at1.date', 'LIKE', $todayDate . '%')
-                    ->havingRaw('MIN(at1.timestamp) != MAX(at1.timestamp)')
-                    ->get();
-
-                
-                if ($query->isNotEmpty()) {
-                    $firsttimestamp = Carbon::parse($query->first()->firsttimestamp);
-                    $lasttimestamp = Carbon::parse($query->first()->lasttimestamp);
-                
-                    if ($firsttimestamp && $lasttimestamp && $firsttimestamp != $lasttimestamp) {
-                        $diffInMinutes = $firsttimestamp->diffInMinutes($lasttimestamp);
-                        $workHours = round($diffInMinutes / 60, 2);
-                        
-                        if ($workHours > 9) {
-                                $workHours = 9;
-                            }
-                        $totalworkHours+= $workHours; 
-                    }
-                }
-
-                }
-            }
-            
-            $totalweekworkshours = $totalworkHours -($normal_ot_hours + $double_ot_hours);
-
-            return $totalweekworkshours;
+        $totalworkHours += max(0, min(round($minutes / 60, 2) - $dayOt, 9));
     }
 
+    $shift_hours = DB::table('employees as e')
+        ->join('job_categories as jc', 'e.job_category_id', '=', 'jc.id')
+        ->where('e.emp_id', $emp_id)
+        ->value('jc.shift_hours') ?: 0;
+
+    $duty_leaves = (new \App\Leave)->get_duty_leaves($emp_id, $month, $closedate);
+
+    return round($totalworkHours + ($shift_hours * $duty_leaves), 2);
+    }
     
 
 }
