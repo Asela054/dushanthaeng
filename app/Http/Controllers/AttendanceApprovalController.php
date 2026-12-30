@@ -425,7 +425,7 @@ class AttendanceApprovalController extends Controller
             $double_ot_hours = (new \App\OtApproved)->get_double_ot_hours_monthly($record->emp_id, $month, $closedate);
             $triple_ot_hours = (new \App\OtApproved)->get_triple_ot_hours_monthly($record->emp_id, $month, $closedate);
 
-            $auditattedance = (new \App\Auditattendace)->apply_audit_attedance($record->emp_auto_id,$record->emp_id, $month);
+           // $auditattedance = (new \App\Auditattendace)->apply_audit_attedance($record->emp_auto_id,$record->emp_id, $month);
             
 
             $holiday_ot_hours = (new \App\OtApproved)->get_holiday_ot_hours_monthly($record->emp_id, $month, $closedate);
@@ -589,16 +589,20 @@ class AttendanceApprovalController extends Controller
                                     if ($firsttimestamp && $lasttimestamp && $firsttimestamp != $lasttimestamp) {
                                         $diffInMinutes = $firsttimestamp->diffInMinutes($lasttimestamp);
                                         $workHours = round($diffInMinutes / 60, 2);
+
+                                        if ($workHours > 9) {
+                                            $workHours = 9;
+                                        }
+
                                         $totalworkHours+= $workHours; 
                                     }
                                 }
-								
 							}
 	
 						}
 					}
 
-                  if (!empty($first25WorkingDates)) {
+                    if (!empty($first25WorkingDates)) {
 
                         $otData = OtApproved::where('emp_id', $record->emp_id)
                             ->whereIn('date', $first25WorkingDates)
