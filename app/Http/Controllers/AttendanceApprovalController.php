@@ -395,8 +395,6 @@ class AttendanceApprovalController extends Controller
             $totalpayanopay = 0;
             $totalmercantilenopay = 0;
             $excess_workingdays = 0;
-            $excess_workingdays = 0;
-            $excess_workingdays = 0;
 
             
             $work_days = (new \App\Attendance)->get_work_days($record->emp_id, $month, $closedate);
@@ -581,7 +579,7 @@ class AttendanceApprovalController extends Controller
 							if ($query->isNotEmpty()) {
                                 $workingDaysCount++;
 
-                                if($workingDaysCount <= $maxWorkingDays) {
+                                
                                      $first25WorkingDates[] = $todayDate;
 
                                     $firsttimestamp = Carbon::parse($query->first()->firsttimestamp);
@@ -597,17 +595,19 @@ class AttendanceApprovalController extends Controller
                                         }
                                         $totalworkHours+= $workHours; 
                                     }
-                                }
+                                
 								
 							}
 	
 						}
 					}
 
+                     
+
                   if (!empty($first25WorkingDates)) {
 
                         $otData = OtApproved::where('emp_id', $record->emp_id)
-                            ->whereIn('date', $first25WorkingDates)
+                            ->whereNotIn('date', $first25WorkingDates)
                             ->select(
                                 DB::raw('COALESCE(SUM(hours), 0) as total_hours'),
                                 DB::raw('COALESCE(SUM(double_hours), 0) as total_double_hours')
@@ -621,12 +621,15 @@ class AttendanceApprovalController extends Controller
                     $totalregularweekworkshours = round($totalworkHours - ($total_ot_hours + $total_double_ot_hours), 2);
 					$totalactualregularhours = round($totalActualWorkHours - ($total_ot_hours + $total_double_ot_hours), 2);
                     
+
                     // this use to add duty leaves hours count to day salaries 
                     
                     $totalweekworkshours = $totalregularweekworkshours + ($shift_hours * $duty_leaves);
                     $totalactualweekworkshours = $totalactualregularhours + ($shift_hours * $duty_leaves);
 
                     
+                    
+                   
 					if($salarystatus == 1 &&  $totalweekworkshours==0 && $empstatus == 1){
 						$data3 = array(
 							'emp_id' => $record->emp_auto_id,
