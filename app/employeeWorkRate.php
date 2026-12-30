@@ -34,6 +34,7 @@ class employeeWorkRate extends Model
         'excess_working_days',
         'poya_day_work_hours',
         'mercantile_work_hours',
+        'actual_workinghours',
         'created_by',
         'updated_by',
         'created_at',

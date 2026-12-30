@@ -3534,6 +3534,10 @@ class Attendance extends Model
                     if ($firsttimestamp && $lasttimestamp && $firsttimestamp != $lasttimestamp) {
                         $diffInMinutes = $firsttimestamp->diffInMinutes($lasttimestamp);
                         $workHours = round($diffInMinutes / 60, 2);
+                        
+                        if ($workHours > 9) {
+                                $workHours = 9;
+                            }
                         $totalworkHours+= $workHours; 
                     }
                 }
