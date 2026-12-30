@@ -395,8 +395,6 @@ class AttendanceApprovalController extends Controller
             $totalpayanopay = 0;
             $totalmercantilenopay = 0;
             $excess_workingdays = 0;
-            $excess_workingdays = 0;
-            $excess_workingdays = 0;
 
             
             $work_days = (new \App\Attendance)->get_work_days($record->emp_id, $month, $closedate);
