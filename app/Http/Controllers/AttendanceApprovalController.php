@@ -388,6 +388,7 @@ class AttendanceApprovalController extends Controller
         foreach ($results as $record) {
 
             $totalworkHours = 0;
+            $totalActualWorkHours = 0; 
             $totalweekworkshours = 0;
             $late_day_amount = 0;
             $totalholidynopay = 0;
@@ -425,7 +426,7 @@ class AttendanceApprovalController extends Controller
             $double_ot_hours = (new \App\OtApproved)->get_double_ot_hours_monthly($record->emp_id, $month, $closedate);
             $triple_ot_hours = (new \App\OtApproved)->get_triple_ot_hours_monthly($record->emp_id, $month, $closedate);
 
-           // $auditattedance = (new \App\Auditattendace)->apply_audit_attedance($record->emp_auto_id,$record->emp_id, $month);
+            $auditattedance = (new \App\Auditattendace)->apply_audit_attedance($record->emp_auto_id,$record->emp_id, $month);
             
 
             $holiday_ot_hours = (new \App\OtApproved)->get_holiday_ot_hours_monthly($record->emp_id, $month, $closedate);
@@ -589,20 +590,21 @@ class AttendanceApprovalController extends Controller
                                     if ($firsttimestamp && $lasttimestamp && $firsttimestamp != $lasttimestamp) {
                                         $diffInMinutes = $firsttimestamp->diffInMinutes($lasttimestamp);
                                         $workHours = round($diffInMinutes / 60, 2);
+                                        $totalActualWorkHours += $workHours;
 
                                         if ($workHours > 9) {
                                             $workHours = 9;
                                         }
-
                                         $totalworkHours+= $workHours; 
                                     }
                                 }
+								
 							}
 	
 						}
 					}
 
-                    if (!empty($first25WorkingDates)) {
+                  if (!empty($first25WorkingDates)) {
 
                         $otData = OtApproved::where('emp_id', $record->emp_id)
                             ->whereIn('date', $first25WorkingDates)
@@ -616,11 +618,13 @@ class AttendanceApprovalController extends Controller
                         $total_double_ot_hours = $otData->total_double_hours;
                     }
 
-					$totalregularweekworkshours = round($totalworkHours - ($total_ot_hours + $total_double_ot_hours), 2);
+                    $totalregularweekworkshours = round($totalworkHours - ($total_ot_hours + $total_double_ot_hours), 2);
+					$totalactualregularhours = round($totalActualWorkHours - ($total_ot_hours + $total_double_ot_hours), 2);
                     
                     // this use to add duty leaves hours count to day salaries 
                     
                     $totalweekworkshours = $totalregularweekworkshours + ($shift_hours * $duty_leaves);
+                    $totalactualweekworkshours = $totalactualregularhours + ($shift_hours * $duty_leaves);
 
                     
 					if($salarystatus == 1 &&  $totalweekworkshours==0 && $empstatus == 1){
@@ -684,6 +688,7 @@ class AttendanceApprovalController extends Controller
                                     'excess_working_days' => $excess_workingdays,
                                     'poya_day_work_hours' => $poyawork_hours,
                                     'mercantile_work_hours' => $mercantilework_hours,
+                                    'actual_workinghours' => $totalactualweekworkshours,
                                     'created_at' => date('Y-m-d H:i:s'),
                                     'updated_at' => date('Y-m-d H:i:s')
                                 );
